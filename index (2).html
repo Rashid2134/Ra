@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAS Auto FXManifest - تحليل المجلدات التلقائي</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0a0f, #0f0f1a);
+            color: #eee;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1300px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            color: #ffd966;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .sub {
+            text-align: center;
+            color: #888;
+            margin-bottom: 30px;
+        }
+        .upload-area {
+            background: linear-gradient(135deg, #1a1a2a, #0f0f1a);
+            border: 2px dashed #ffd966;
+            border-radius: 20px;
+            padding: 50px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-bottom: 30px;
+        }
+        .upload-area:hover {
+            background: rgba(255,217,102,0.1);
+            border-color: #ffaa33;
+        }
+        .folder-icon {
+            font-size: 64px;
+            margin-bottom: 15px;
+        }
+        .btn {
+            background: #ffd966;
+            color: #1a1a2e;
+            border: none;
+            padding: 12px 28px;
+            border-radius: 10px;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 5px;
+            transition: 0.2s;
+        }
+        .btn:hover {
+            background: #ffcd33;
+            transform: scale(1.02);
+        }
+        .btn-secondary {
+            background: #2c3e66;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background: #1e2a4a;
+        }
+        .stats {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: #1e1e2e;
+            border-radius: 12px;
+            padding: 15px 25px;
+            flex: 1;
+            text-align: center;
+            border-bottom: 3px solid #ffd966;
+        }
+        .stat-number {
+            font-size: 28px;
+            font-weight: bold;
+            color: #ffd966;
+        }
+        .section-title {
+            color: #ffd966;
+            border-right: 3px solid #ffd966;
+            padding-right: 12px;
+            margin: 25px 0 15px 0;
+        }
+        .file-tree {
+            background: #0a0a14;
+            border-radius: 12px;
+            padding: 15px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 13px;
+        }
+        .file-item {
+            padding: 6px 8px;
+            border-bottom: 1px solid #2a2a3a;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .file-item:hover {
+            background: #1a1a2a;
+        }
+        .file-type-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: bold;
+            min-width: 65px;
+            text-align: center;
+        }
+        .badge-client { background: #2c5f2d; color: #aaffaa; }
+        .badge-server { background: #8b3c2c; color: #ffaa88; }
+        .badge-shared { background: #3a6ea5; color: #aaddff; }
+        .badge-data { background: #b86f2c; color: #ffcc88; }
+        .badge-stream { background: #6a4c9c; color: #ddbbff; }
+        .badge-unknown { background: #4a4a5a; color: #ccc; }
+        
+        .preview-area {
+            background: #0a0a14;
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 25px;
+        }
+        textarea {
+            width: 100%;
+            background: #1e1e2e;
+            color: #0f0;
+            border: 1px solid #2a2a3a;
+            border-radius: 10px;
+            padding: 15px;
+            font-family: monospace;
+            font-size: 12px;
+            direction: ltr;
+            text-align: left;
+            resize: vertical;
+        }
+        .flex-2 {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .flex-2 > div {
+            flex: 1;
+            min-width: 280px;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #2a2a3a;
+            border-top: 4px solid #ffd966;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .rights-footer {
+            background: #1a1a2a;
+            border-radius: 10px;
+            padding: 10px 15px;
+            margin-top: 20px;
+            text-align: center;
+            font-size: 12px;
+            color: #ffd966;
+        }
+        .progress-bar {
+            height: 4px;
+            background: #ffd966;
+            width: 0%;
+            transition: width 0.3s;
+            margin-top: 10px;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>
+        <span>📁</span>
+        RAS Auto FXManifest Generator
+        <span>🤖</span>
+    </h1>
+    <div class="sub">اختر مجلد مشروعك (ماب، سيارات، سكربت) وسيتم تحليله تلقائياً بالكامل وإنشاء fxmanifest.lua</div>
+
+    <div class="upload-area" id="folderArea">
+        <div class="folder-icon">🗂️</div>
+        <div style="font-size: 18px; margin-bottom: 10px;">اختر مجلد المشروع</div>
+        <div style="font-size: 13px; color: #aaa;">يدعم: Lua scripts, Meta files, YTD, YFT, YTYP, XML, وغيرها</div>
+        <button class="btn" style="margin-top: 20px;" onclick="document.getElementById('folderInput').click()">📂 اختيار المجلد</button>
+        <input type="file" id="folderInput" webkitdirectory directory multiple style="display: none;">
+        <div id="progressBar" class="progress-bar"></div>
+    </div>
+
+    <div id="resultsArea" style="display: none;">
+        <div class="stats" id="statsArea"></div>
+
+        <div class="flex-2">
+            <div>
+                <h3 class="section-title">📄 الملفات المكتشفة والمصنفة تلقائياً</h3>
+                <div id="filesList" class="file-tree"></div>
+            </div>
+            <div>
+                <h3 class="section-title">🏷️ التصنيف التلقائي</h3>
+                <div id="classificationSummary" class="file-tree"></div>
+            </div>
+        </div>
+
+        <div class="preview-area">
+            <h3>📜 fxmanifest.lua (جاهز للتحميل - مع حقوق RAS)</h3>
+            <textarea id="manifestOutput" rows="14" readonly></textarea>
+            <div style="margin-top: 15px; text-align: center; display: flex; gap: 10px; justify-content: center;">
+                <button class="btn" id="downloadBtn">💾 تحميل fxmanifest.lua</button>
+                <button class="btn btn-secondary" id="newFolderBtn">🔄 اختيار مجلد آخر</button>
+                <button class="btn btn-secondary" id="copyBtn">📋 نسخ إلى الحافظة</button>
+            </div>
+        </div>
+    </div>
+    <div class="rights-footer">
+        ⚡ يتم إضافة حقوق التطوير <strong>RAS</strong> تلقائياً داخل الملف | تحليل ذكي 100%
+    </div>
+</div>
+
+<script>
+    let currentAnalysis = {
+        clientScripts: [],
+        serverScripts: [],
+        sharedScripts: [],
+        dataFiles: [],      // { path, type }
+        streamFiles: [],
+        unknownFiles: [],
+        dependencies: new Set(),
+        resourceName: "",
+        allFiles: []
+    };
+
+    const folderInput = document.getElementById('folderInput');
+    const resultsArea = document.getElementById('resultsArea');
+    const folderArea = document.getElementById('folderArea');
+    const progressBar = document.getElementById('progressBar');
+
+    folderInput.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files);
+        if (files.length === 0) return;
+        
+        // إظهار شريط التقدم
+        folderArea.style.opacity = '0.7';
+        progressBar.style.width = '10%';
+        
+        // استخراج اسم المجلد الرئيسي
+        let folderName = "RAS_Resource";
+        const firstPath = files[0].webkitRelativePath;
+        if (firstPath) {
+            folderName = firstPath.split('/')[0].replace(/[^a-zA-Z0-9_]/g, '_');
+        }
+        
+        progressBar.style.width = '30%';
+        
+        // تحليل الملفات
+        const analyzed = await analyzeAllFiles(files, folderName);
+        currentAnalysis = analyzed;
+        
+        progressBar.style.width = '100%';
+        setTimeout(() => {
+            progressBar.style.width = '0%';
+            folderArea.style.opacity = '1';
+        }, 500);
+        
+        // عرض النتائج
+        displayResults(analyzed);
+        generateManifest(analyzed);
+        resultsArea.style.display = 'block';
+        
+        // تمرير للنتائج
+        resultsArea.scrollIntoView({ behavior: 'smooth' });
+    });
+    
+    async function analyzeAllFiles(files, defaultResourceName) {
+        const clientScripts = [];
+        const serverScripts = [];
+        const sharedScripts = [];
+        const dataFiles = [];
+        const streamFiles = [];
+        const unknownFiles = [];
+        const dependencies = new Set();
+        let totalFiles = files.length;
+        let processed = 0;
+        
+        for (const file of files) {
+            const filePath = file.webkitRelativePath || file.name;
+            const fileName = file.name.toLowerCase();
+            const extension = fileName.split('.').pop();
+            
+            // تحديث التقدم
+            processed++;
+            progressBar.style.width = `${30 + (processed / totalFiles) * 60}%`;
+            
+            // تصنيف حسب الامتداد
+            if (extension === 'lua') {
+                const content = await file.text();
+                const classification = classifyLuaFile(content, filePath);
+                
+                if (classification === 'client') {
+                    clientScripts.push(filePath);
+                } else if (classification === 'server') {
+                    serverScripts.push(filePath);
+                } else if (classification === 'shared') {
+                    sharedScripts.push(filePath);
+                } else {
+                    // افتراضي client
+                    clientScripts.push(filePath);
+                }
+                
+                // استخراج الـ dependencies
+                const requires = content.match(/require\s*\(['"]([^'"]+)['"]\)/g);
+                if (requires) {
+                    requires.forEach(req => {
+                        const match = req.match(/['"]([^'"]+)['"]/);
+                        if (match) dependencies.add(match[1]);
+                    });
+                }
+            }
+            else if (extension === 'meta' || extension === 'ytyp' || extension === 'xml') {
+                // ملفات البيانات (مركبات، مابات)
+                let dataType = 'FILE';
+                if (fileName.includes('vehicle') || fileName.includes('carcols') || fileName.includes('handling') || fileName.includes('vehicles')) {
+                    dataType = 'VEHICLE_METADATA_FILE';
+                } else if (fileName.includes('carvariations')) {
+                    dataType = 'VEHICLE_VARIATION_FILE';
+                } else if (fileName.includes('map') || fileName.includes('ytyp')) {
+                    dataType = 'MAP_DATA_FILE';
+                }
+                dataFiles.push({ path: filePath, type: dataType });
+            }
+            else if (extension === 'ytd' || extension === 'yft' || extension === 'ydd' || extension === 'ydr') {
+                streamFiles.push(filePath);
+            }
+            else if (extension === 'png' || extension === 'jpg' || extension === 'dds' || extension === 'otf' || extension === 'ttf') {
+                streamFiles.push(filePath);
+            }
+            else {
+                unknownFiles.push(filePath);
+            }
+        }
+        
+        // استخراج اسم المورد من المجلد الرئيسي
+        let resourceName = defaultResourceName;
+        if (files[0]?.webkitRelativePath) {
+            const folder = files[0].webkitRelativePath.split('/')[0];
+            if (folder && folder !== '') {
+                resourceName = folder.replace(/[^a-zA-Z0-9_]/g, '_');
+            }
+        }
+        
+        return {
+            clientScripts,
+            serverScripts,
+            sharedScripts,
+            dataFiles,
+            streamFiles,
+            unknownFiles,
+            dependencies: Array.from(dependencies),
+            resourceName,
+            totalFiles: files.length
+        };
+    }
+    
+    function classifyLuaFile(content, filePath) {
+        if (!content) return 'unknown';
+        
+        const lowerContent = content.toLowerCase();
+        
+        // كلمات مفتاحية للـ client
+        const clientKeywords = [
+            'citizen.createthread', 'addEventHandler', 'triggerevent', 'triggerlatentevent',
+            'getplayerped', 'drawtext', 'drawrect', 'setvehicle', 'getvehicleepedisusing',
+            'isplayerdriving', 'getentitycoords', 'drawmarker', 'displayradar'
+        ];
+        
+        // كلمات مفتاحية للـ server
+        const serverKeywords = [
+            'registerserverevent', 'triggerclientevent', 'executecommand', 'getplayeridentifiers',
+            'getplayername', 'dropplayer', 'getplayeringame', 'banplayer', 'kickplayer',
+            'saveplayer', 'mysql', 'exports.mysql', 'executeasync'
+        ];
+        
+        let hasClient = false;
+        let hasServer = false;
+        
+        for (const kw of clientKeywords) {
+            if (lowerContent.includes(kw)) {
+                hasClient = true;
+                break;
+            }
+        }
+        
+        for (const kw of serverKeywords) {
+            if (lowerContent.includes(kw)) {
+                hasServer = true;
+                break;
+            }
+        }
+        
+        // تحقق من اسم الملف نفسه
+        if (filePath.includes('client') && !hasServer) return 'client';
+        if (filePath.includes('server') && !hasClient) return 'server';
+        if (filePath.includes('shared') || filePath.includes('config')) return 'shared';
+        
+        if (hasClient && hasServer) return 'shared';
+        if (hasClient) return 'client';
+        if (hasServer) return 'server';
+        
+        // إذا ما عرفنا، نرجع unknown
+        return 'unknown';
+    }
+    
+    function displayResults(analysis) {
+        // الإحصائيات
+        const statsDiv = document.getElementById('statsArea');
+        statsDiv.innerHTML = `
+            <div class="stat-card"><div class="stat-number">${analysis.totalFiles}</div><div>📁 إجمالي الملفات</div></div>
+            <div class="stat-card"><div class="stat-number">${analysis.clientScripts.length}</div><div>🖥️ Client Scripts</div></div>
+            <div class="stat-card"><div class="stat-number">${analysis.serverScripts.length}</div><div>🖧 Server Scripts</div></div>
+            <div class="stat-card"><div class="stat-number">${analysis.sharedScripts.length}</div><div>🔄 Shared Scripts</div></div>
+            <div class="stat-card"><div class="stat-number">${analysis.dataFiles.length}</div><div>📊 Data Files (Meta/Ytyp)</div></div>
+            <div class="stat-card"><div class="stat-number">${analysis.streamFiles.length}</div><div>🎨 Stream Files</div></div>
+        `;
+        
+        // عرض الملفات
+        const filesDiv = document.getElementById('filesList');
+        let allItems = [
+            ...analysis.clientScripts.map(p => ({ path: p, type: 'client' })),
+            ...analysis.serverScripts.map(p => ({ path: p, type: 'server' })),
+            ...analysis.sharedScripts.map(p => ({ path: p, type: 'shared' })),
+            ...analysis.dataFiles.map(d => ({ path: d.path, type: 'data' })),
+            ...analysis.streamFiles.map(p => ({ path: p, type: 'stream' }))
+        ];
+        
+        filesDiv.innerHTML = allItems.map(item => {
+            let badgeClass = '';
+            let badgeText = '';
+            switch(item.type) {
+                case 'client': badgeClass = 'badge-client'; badgeText = 'CLIENT'; break;
+                case 'server': badgeClass = 'badge-server'; badgeText = 'SERVER'; break;
+                case 'shared': badgeClass = 'badge-shared'; badgeText = 'SHARED'; break;
+                case 'data': badgeClass = 'badge-data'; badgeText = 'DATA'; break;
+                case 'stream': badgeClass = 'badge-stream'; badgeText = 'STREAM'; break;
+                default: badgeClass = 'badge-unknown'; badgeText = 'FILE';
+            }
+            return `
+                <div class="file-item">
+                    <span class="file-type-badge ${badgeClass}">${badgeText}</span>
+                    <span style="font-family: monospace; font-size: 12px; word-break: break-all;">${item.path}</span>
+                </div>
+            `;
+        }).join('');
+        
+        if (allItems.length === 0) {
+            filesDiv.innerHTML = '<div style="padding: 20px; text-align: center; color: #888;">لم يتم العثور على ملفات قابلة للتصنيف</div>';
+        }
+        
+        // التصنيف summary
+        const summaryDiv = document.getElementById('classificationSummary');
+        summaryDiv.innerHTML = `
+            <div class="file-item" style="color: #aaffaa;">✅ client_scripts (${analysis.clientScripts.length})</div>
+            <div class="file-item" style="color: #ffaa88;">✅ server_scripts (${analysis.serverScripts.length})</div>
+            <div class="file-item" style="color: #88aaff;">✅ shared_scripts (${analysis.sharedScripts.length})</div>
+            <div class="file-item" style="color: #ffcc88;">✅ data_file (${analysis.dataFiles.length}) - مركبات/مابات</div>
+            <div class="file-item" style="color: #ddbbff;">✅ file (${analysis.streamFiles.length}) - ستريم/اسيتات</div>
+            ${analysis.dependencies.length > 0 ? `<div class="file-item" style="color: #ffd966;">📦 dependencies: ${analysis.dependencies.join(', ')}</div>` : ''}
+            <div class="file-item" style="color: #ffd966; margin-top: 10px;">🏷️ اسم المورد المقترح: <strong>${analysis.resourceName}</strong></div>
+        `;
+    }
+    
+    function generateManifest(analysis) {
+        const lines = [];
+        const date = new Date().toISOString().split('T')[0];
+        
+        lines.push(`-- ============================================`);
+        lines.push(`-- FXManifest.lua - Generated by RAS Auto Tool`);
+        lines.push(`-- Developer: RAS | All Rights Reserved`);
+        lines.push(`-- Date: ${date}`);
+        lines.push(`-- ============================================`);
+        lines.push(``);
+        lines.push(`fx_version 'cerulean'`);
+        lines.push(`game 'gta5'`);
+        lines.push(`name '${analysis.resourceName}'`);
+        lines.push(`version '1.0.0'`);
+        lines.push(`description 'Auto-generated by RAS AI - ${analysis.totalFiles} files analyzed'`);
+        lines.push(``);
+        
+        // shared scripts
+        if (analysis.sharedScripts.length > 0) {
+            lines.push(`-- Shared Scripts (Client + Server)`);
+            analysis.sharedScripts.forEach(path => {
+                lines.push(`shared_script '${path}'`);
+            });
+            lines.push(``);
+        }
+        
+        // client scripts
+        if (analysis.clientScripts.length > 0) {
+            lines.push(`-- Client Scripts`);
+            analysis.clientScripts.forEach(path => {
+                lines.push(`client_script '${path}'`);
+            });
+            lines.push(``);
+        }
+        
+        // server scripts
+        if (analysis.serverScripts.length > 0) {
+            lines.push(`-- Server Scripts`);
+            analysis.serverScripts.forEach(path => {
+                lines.push(`server_script '${path}'`);
+            });
+            lines.push(``);
+        }
+        
+        // data files (vehicles, maps)
+        if (analysis.dataFiles.length > 0) {
+            lines.push(`-- Data Files (Vehicles, Maps, etc)`);
+            analysis.dataFiles.forEach(df => {
+                lines.push(`data_file '${df.type}' '${df.path}'`);
+            });
+            lines.push(``);
+        }
+        
+        // stream files
+        if (analysis.streamFiles.length > 0) {
+            lines.push(`-- Stream Assets (YTD, YFT, etc)`);
+            analysis.streamFiles.forEach(path => {
+                lines.push(`file '${path}'`);
+            });
+            lines.push(``);
+        }
+        
+        // dependencies
+        if (analysis.dependencies.length > 0) {
+            lines.push(`-- Dependencies`);
+            analysis.dependencies.forEach(dep => {
+                lines.push(`dependency '${dep}'`);
+            });
+            lines.push(``);
+        }
+        
+        lines.push(`-- ============================================`);
+        lines.push(`-- End of FXManifest | Protected by RAS`);
+        
+        document.getElementById('manifestOutput').value = lines.join('\n');
+    }
+    
+    // الأزرار
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+        const content = document.getElementById('manifestOutput').value;
+        const blob = new Blob([content], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'fxmanifest.lua';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    });
+    
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+        const content = document.getElementById('manifestOutput').value;
+        await navigator.clipboard.writeText(content);
+        const btn = document.getElementById('copyBtn');
+        const originalText = btn.innerText;
+        btn.innerText = '✅ تم النسخ!';
+        setTimeout(() => btn.innerText = originalText, 2000);
+    });
+    
+    document.getElementById('newFolderBtn').addEventListener('click', () => {
+        resultsArea.style.display = 'none';
+        folderInput.value = '';
+        folderArea.style.opacity = '1';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+</script>
+</body>
+</html>
